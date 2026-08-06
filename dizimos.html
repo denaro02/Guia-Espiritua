@@ -214,8 +214,8 @@ footer a{color:#9A9080}
 <section id="contribuir">
   <div class="inner-sm" style="text-align:center">
     <p class="sec-label reveal">Dízimos &amp; Ofertas</p>
-    <h2 class="sec-h reveal d1">Faça sua entrega via PIX</h2>
-    <p class="sec-p reveal d2">Escolha o valor no seu coração. O QR Code e o código
+    <h2 class="sec-h reveal d1" id="contrib-titulo">Faça sua entrega via PIX</h2>
+    <p class="sec-p reveal d2" id="contrib-desc">Escolha o valor no seu coração. O QR Code e o código
     “copia e cola” são gerados na hora, com total segurança.</p>
 
     <div class="panel reveal d2">
@@ -297,12 +297,31 @@ footer a{color:#9A9080}
    ⚙️  CONFIGURAÇÃO — EDITE AQUI ANTES DE PUBLICAR
    ═══════════════════════════════════════════════════════════ */
 var CONFIG = {
-  /* Sua chave PIX (e-mail, CPF/CNPJ, telefone +5511999999999 ou chave aleatória) */
-  pixKey: "SUA-CHAVE-PIX-AQUI",
-  /* Nome do recebedor — máx. 25 caracteres, sem acentos */
-  merchantName: "GUIA ESPIRITUAL",
-  /* Cidade do recebedor — máx. 15 caracteres, sem acentos */
-  merchantCity: "SAO PAULO",
+  /* Modo de recebimento:
+     "gateway" → cada valor redireciona para um link de checkout da sua gateway
+                 (PerfectPay, Kirvano, Cakto, Kiwify etc.)
+     "pix"     → gera QR Code + copia e cola direto para a sua chave PIX      */
+  modo: "gateway",
+
+  /* ── MODO GATEWAY ─────────────────────────────────────────
+     Crie na sua gateway um produto/checkout para cada valor
+     e cole os links abaixo (deixe "" nos que não for usar).  */
+  checkoutLinks: {
+    "10":  "",
+    "20":  "",
+    "50":  "",
+    "100": "",
+    "200": ""
+  },
+  /* Link de valor livre/doação (se a sua gateway oferecer).
+     Se ficar vazio, o campo "Outro valor" é ocultado.        */
+  linkValorLivre: "",
+
+  /* ── MODO PIX (usado só se modo: "pix") ──────────────────── */
+  pixKey: "SUA-CHAVE-PIX-AQUI",      /* e-mail, CPF/CNPJ, telefone ou chave aleatória */
+  merchantName: "GUIA ESPIRITUAL",   /* máx. 25 caracteres, sem acentos */
+  merchantCity: "SAO PAULO",         /* máx. 15 caracteres, sem acentos */
+
   /* WhatsApp para receber os pedidos de oração (só números, com DDI+DDD) */
   whatsapp: "5511999999999"
 };
@@ -371,10 +390,31 @@ function buildPix(valor){
 /* ── Interação ── */
 (function(){
   var tipo='Dízimo',valor=50,qr=null;
+  var gateway=CONFIG.modo==='gateway';
   var tipoBtns=document.querySelectorAll('.tipo-toggle button');
   var valBtns=document.querySelectorAll('#valores button');
   var outro=document.getElementById('outro');
   var result=document.getElementById('pix-result');
+
+  if(gateway){
+    document.getElementById('btn-gerar').textContent='Contribuir agora ✦';
+    document.getElementById('contrib-titulo').textContent='Faça sua entrega com segurança';
+    document.getElementById('contrib-desc').textContent='Escolha o valor no seu coração e finalize o pagamento em ambiente 100% seguro.';
+    /* sem link de valor livre → oculta o campo "Outro valor" */
+    if(!CONFIG.linkValorLivre)document.querySelector('.outro-row').style.display='none';
+    /* oculta valores sem link configurado (se ao menos um estiver preenchido) */
+    var temAlgum=Object.keys(CONFIG.checkoutLinks).some(function(k){return CONFIG.checkoutLinks[k]});
+    if(temAlgum){
+      valBtns.forEach(function(b){
+        if(!CONFIG.checkoutLinks[b.dataset.v])b.style.display='none';
+      });
+      var visiveis=Array.prototype.filter.call(valBtns,function(b){return b.style.display!=='none'});
+      if(visiveis.length&&!visiveis.some(function(b){return b.classList.contains('on')})){
+        valBtns.forEach(function(x){x.classList.remove('on')});
+        visiveis[0].classList.add('on');valor=parseFloat(visiveis[0].dataset.v);
+      }
+    }
+  }
 
   tipoBtns.forEach(function(b){b.addEventListener('click',function(){
     tipoBtns.forEach(function(x){x.classList.remove('on')});
@@ -390,10 +430,16 @@ function buildPix(valor){
   });
 
   document.getElementById('btn-gerar').addEventListener('click',function(){
+    if(!(valor>0)){alert('Escolha ou digite um valor válido.');return;}
+    if(gateway){
+      var link=outro.value?CONFIG.linkValorLivre:CONFIG.checkoutLinks[String(valor)];
+      if(!link)link=CONFIG.linkValorLivre;
+      if(!link){alert('Configure os links de checkout da sua gateway no objeto CONFIG da página.');return;}
+      open(link,'_blank');return;
+    }
     if(CONFIG.pixKey==='SUA-CHAVE-PIX-AQUI'){
       alert('Configure sua chave PIX no início do script da página (objeto CONFIG).');return;
     }
-    if(!(valor>0)){alert('Escolha ou digite um valor válido.');return;}
     var code=buildPix(valor);
     document.getElementById('pix-valor-label').textContent=tipo;
     document.getElementById('pix-valor').textContent=
